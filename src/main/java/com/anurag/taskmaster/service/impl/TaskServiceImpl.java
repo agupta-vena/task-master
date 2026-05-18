@@ -12,6 +12,8 @@ import com.anurag.taskmaster.repository.TaskRepository;
 import com.anurag.taskmaster.repository.UserRepository;
 import com.anurag.taskmaster.service.TaskService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 
@@ -70,6 +72,13 @@ public class TaskServiceImpl implements TaskService {
     @Override
     public TaskResponse updateStatus(Long taskId, TaskStatus status) {
         Task task = taskRepository.findById(taskId).orElseThrow(() -> new ResourceNotFoundException("Task", taskId));
+
+        String currentUser = getCurrentUsername();
+        if (task.getAssignee() == null ||
+                !task.getAssignee().getUsername().equals(currentUser)) {
+            throw new AccessDeniedException("You are not authorized to update this task");
+        }
+
         task.setStatus(status);
         Task updatedTask = taskRepository.save(task);
         return toResponse(updatedTask);
@@ -87,6 +96,13 @@ public class TaskServiceImpl implements TaskService {
     @Override
     public void deleteTask(Long taskId) {
         Task task = taskRepository.findById(taskId).orElseThrow(() -> new ResourceNotFoundException("Task", taskId));
+
+        String currentUser = getCurrentUsername();
+        if (task.getAssignee() == null ||
+                !task.getAssignee().getUsername().equals(currentUser)) {
+            throw new AccessDeniedException("You are not authorized to delete this task");
+        }
+
         taskRepository.delete(task);
     }
 
@@ -101,5 +117,9 @@ public class TaskServiceImpl implements TaskService {
         response.setProjectName(task.getProject().getName());
         response.setAssigneeUserName(task.getAssignee() != null ? task.getAssignee().getUsername() : null);
         return response;
+    }
+
+    private String getCurrentUsername() {
+        return SecurityContextHolder.getContext().getAuthentication().getName();
     }
 }
